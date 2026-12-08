@@ -1,0 +1,16 @@
+name: Johon host8 i19272
+on:
+  push:
+    branches:
+      - johon-recon10
+  workflow_dispatch:
+jobs:
+  h8:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+    - uses: actions/checkout@v4
+    - name: host8
+      run: |
+        set +e
+        bash host8.sh 2>&1 | tee h8.out
