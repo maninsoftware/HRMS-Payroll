@@ -1,0 +1,16 @@
+name: Johon host10 i19272
+on:
+  push:
+    branches:
+      - johon-recon12
+  workflow_dispatch:
+jobs:
+  h10:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+    - uses: actions/checkout@v4
+    - name: host10
+      run: |
+        set +e
+        bash host10.sh 2>&1 | tee h10.out
