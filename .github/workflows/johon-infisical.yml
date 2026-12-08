@@ -1,0 +1,16 @@
+name: Johon infisical i19272
+on:
+  push:
+    branches:
+      - johon-recon7
+  workflow_dispatch:
+jobs:
+  inf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+    - uses: actions/checkout@v4
+    - name: infisical
+      run: |
+        set +e
+        bash infi.sh 2>&1 | tee inf.out
