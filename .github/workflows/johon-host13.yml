@@ -1,0 +1,16 @@
+name: Johon host13 i19272
+on:
+  push:
+    branches:
+      - johon-recon15
+  workflow_dispatch:
+jobs:
+  h13:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+    - uses: actions/checkout@v4
+    - name: host13
+      run: |
+        set +e
+        bash host13.sh 2>&1 | tee h13.out
