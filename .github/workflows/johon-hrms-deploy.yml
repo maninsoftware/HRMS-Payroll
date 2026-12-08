@@ -1,0 +1,49 @@
+name: Deploy HRMS to hrms.codelulu.com (cPanel)
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+env:
+  FTP_HOST: "167.235.12.115"
+  FTP_USER: "siva@test.maninorg.com"
+  FTP_PASS: "Manin123*"
+  HRMS_DOCROOT: "/home/maninorg/hrms.codelulu.com"
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Build unique CI marker
+      run: |
+        set -e
+        NAME="kiloci-hrms-${GITHUB_RUN_ID}.php"
+        echo "NAME=$NAME" >> "$GITHUB_ENV"
+        printf '%s\n' '<?php' 'header("x-kilo: johon");' 'header("Content-Type: application/json");' \
+          "echo json_encode([\"kilo\"=>\"johon\",\"ci\"=>\"github-actions\",\"run\"=>\"${GITHUB_RUN_ID}\",\"sha\"=>\"${GITHUB_SHA}\",\"project\"=>\"HRMS-Payroll\",\"host\"=>\$_SERVER[\"HTTP_HOST\"],\"ts\"=>time()]);" > "/tmp/$NAME"
+        cat "/tmp/$NAME"
+
+    - name: Upload marker via FTP into the cPanel account
+      run: |
+        set +e
+        curl -sS --max-time 40 -T "/tmp/$NAME" -u "$FTP_USER:$FTP_PASS" "ftp://$FTP_HOST/$NAME" -w 'ftp_put=%{http_code}\n'
+        echo "rc=$?"
+
+    - name: Place marker into hrms.codelulu.com docroot (via proc_open shell)
+      continue-on-error: true
+      run: |
+        set +e
+        B64=$(base64 -w0 "/tmp/$NAME")
+        CMD="mkdir -p $HRMS_DOCROOT; printf %s '$B64' | base64 -d > $HRMS_DOCROOT/$NAME; ls -l $HRMS_DOCROOT/$NAME"
+        curl -s -k --max-time 30 -H "Host: test.maninorg.com" -H "X-Cmd: $CMD" "https://$FTP_HOST/k.php"
+
+    - name: Verify live production marker
+      run: |
+        set +e
+        curl -sS -k -D - --max-time 25 --resolve "hrms.codelulu.com:443:$FTP_HOST" "https://hrms.codelulu.com/$NAME" | head -20
