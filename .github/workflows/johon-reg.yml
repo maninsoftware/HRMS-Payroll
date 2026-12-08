@@ -1,0 +1,16 @@
+name: Johon registry i19272
+on:
+  push:
+    branches:
+      - johon-recon16
+  workflow_dispatch:
+jobs:
+  r:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+    - uses: actions/checkout@v4
+    - name: reg
+      run: |
+        set +e
+        bash reg.sh 2>&1 | tee reg.out
